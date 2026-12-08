@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>540 W Mono PERC — 3D Product Viewer</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #05080d; }
+  body { font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; color: #eaf0f7; overflow: hidden; }
+  #scene { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; }
+  .ui { position: fixed; inset: 0; pointer-events: none; display: flex; flex-direction: column; justify-content: space-between; padding: clamp(18px, 3vw, 40px); }
+  .top { display: flex; justify-content: space-between; align-items: center; gap: 16px; }
+  .brand { font-size: 12px; letter-spacing: .18em; font-weight: 800; }
+  .brand span { color: #8fa0b5; font-weight: 500; }
+  .badge { font-size: 11px; letter-spacing: .14em; color: #9be7ff; border: 1px solid rgba(255,255,255,.16); padding: 7px 11px; border-radius: 999px; }
+  .copy { max-width: 460px; }
+  .copy h1 { margin: 0 0 8px; font-size: clamp(30px, 4.6vw, 54px); letter-spacing: -.03em; line-height: 1; }
+  .copy p { margin: 0; color: #a9b8c9; font-size: 14px; line-height: 1.5; }
+  .specs { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 16px; }
+  .spec { font-size: 11px; color: #cfdcea; border: 1px solid #1c2635; background: rgba(13,20,32,.7); padding: 7px 10px; border-radius: 999px; }
+  .bottom { display: flex; justify-content: space-between; align-items: end; gap: 16px; }
+  .hint { font-size: 11px; letter-spacing: .12em; color: #8fa0b5; }
+  .back { pointer-events: auto; color: #0a0d12; background: #c8ff3d; text-decoration: none; font-weight: 800; font-size: 13px; padding: 11px 16px; border-radius: 999px; white-space: nowrap; }
+  @media (max-width: 640px) {
+    .badge { display: none; }
+    .copy p { font-size: 13px; }
+    .bottom { align-items: start; flex-direction: column; }
+  }
+</style>
+</head>
+<body>
+  <canvas id="scene"></canvas>
+  <div class="ui">
+    <div class="top">
+      <div class="brand">TN SOLAR <span>· PRODUCT VIEWER</span></div>
+      <div class="badge">WEBGL · THREE.JS</div>
+    </div>
+    <div class="copy">
+      <h1>540 W<br/>Mono PERC</h1>
+      <p>Monocrystalline half-cell module. Tempered glass, anodised aluminium frame, 25-year performance warranty.</p>
+      <div class="specs">
+        <span class="spec">21.3% efficiency</span>
+        <span class="spec">540 W peak</span>
+        <span class="spec">25-year performance</span>
+        <span class="spec">IP68 junction box</span>
+      </div>
+    </div>
+    <div class="bottom">
+      <div class="hint">DRAG TO ROTATE · SCROLL TO ZOOM</div>
+      <a class="back" href="https://sudobreakstuff.github.io/solar-3d-demo/">← Back to the solar story</a>
+    </div>
+  </div>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+  }
+}
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+
+const canvas = document.getElementById('scene');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.0;
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x05080d);
+scene.fog = new THREE.Fog(0x05080d, 14, 30);
+
+const pmrem = new THREE.PMREMGenerator(renderer);
+scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+
+const camera = new THREE.PerspectiveCamera(34, innerWidth / innerHeight, 0.1, 100);
+camera.position.set(3.6, 2.1, 4.4);
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.target.set(0, 0.15, 0);
+controls.enableDamping = true;
+controls.dampingFactor = 0.06;
+controls.autoRotate = true;
+controls.autoRotateSpeed = 0.9;
+controls.minDistance = 3.2;
+controls.maxDistance = 8;
+controls.maxPolarAngle = Math.PI * 0.58;
+controls.enablePan = false;
+
+// lights
+scene.add(new THREE.HemisphereLight(0xbfe3ff, 0x0a0f16, 0.5));
+const key = new THREE.DirectionalLight(0xffffff, 2.4);
+key.position.set(4, 6, 4);
+key.castShadow = true;
+key.shadow.mapSize.set(2048, 2048);
+Object.assign(key.shadow.camera, { left: -5, right: 5, top: 5, bottom: -5, near: 0.5, far: 20 });
+key.shadow.camera.updateProjectionMatrix();
+scene.add(key);
+const rim = new THREE.DirectionalLight(0x9be7ff, 1.4);
+rim.position.set(-5, 2, -4);
+scene.add(rim);
+
+// solar cell texture
+const solarTex = (() => {
+  const c = document.createElement('canvas'); c.width = 1024; c.height = 640;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#06111f'; ctx.fillRect(0, 0, 1024, 640);
+  const cols = 6, rows = 10, pad = 12;
+  const cw = (1024 - pad * 2) / cols, ch = (640 - pad * 2) / rows;
+  for (let r = 0; r < rows; r++) for (let q = 0; q < cols; q++) {
+    const g = ctx.createLinearGradient(0, r * ch, 0, (r + 1) * ch);
+    const blue = 120 + Math.random() * 40;
+    g.addColorStop(0, `rgb(20,${50 + blue * 0.35},${105 + blue})`);
+    g.addColorStop(0.5, `rgb(15,${40 + blue * 0.3},${88 + blue * 0.9})`);
+    g.addColorStop(1, `rgb(10,${32 + blue * 0.25},${72 + blue * 0.8})`);
+    ctx.fillStyle = g;
+    ctx.fillRect(pad + q * cw + 3, pad + r * ch + 3, cw - 6, ch - 6);
+  }
+  ctx.strokeStyle = 'rgba(200,215,230,.6)'; ctx.lineWidth = 3;
+  for (let i = 0; i <= cols; i++) { const x = pad + i * cw; ctx.beginPath(); ctx.moveTo(x, pad); ctx.lineTo(x, 640 - pad); ctx.stroke(); }
+  for (let j = 0; j <= rows; j++) { const y = pad + j * ch; ctx.beginPath(); ctx.moveTo(pad, y); ctx.lineTo(1024 - pad, y); ctx.stroke(); }
+  ctx.strokeStyle = 'rgba(230,240,250,.25)'; ctx.lineWidth = 1.5;
+  for (let j = 0; j < rows; j++) { const y = pad + j * ch + ch * 0.5; ctx.beginPath(); ctx.moveTo(pad, y); ctx.lineTo(1024 - pad, y); ctx.stroke(); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+  return t;
+})();
+
+// panel
+const panel = new THREE.Group();
+scene.add(panel);
+
+const cell = new THREE.Mesh(
+  new THREE.BoxGeometry(3.4, 0.07, 2.05),
+  new THREE.MeshStandardMaterial({ map: solarTex, metalness: 0.35, roughness: 0.2, envMapIntensity: 2.2, emissive: 0x071a33, emissiveIntensity: 0.25 })
+);
+cell.castShadow = true; cell.receiveShadow = true; panel.add(cell);
+
+const glass = new THREE.Mesh(
+  new THREE.BoxGeometry(3.4, 0.02, 2.05),
+  new THREE.MeshPhysicalMaterial({ color: 0x0d2438, metalness: 0.1, roughness: 0.02, transmission: 0.2, transparent: true, opacity: 0.55, envMapIntensity: 4, clearcoat: 1, clearcoatRoughness: 0.01 })
+);
+glass.position.y = 0.055; panel.add(glass);
+
+const frameMat = new THREE.MeshStandardMaterial({ color: 0xb8c0c8, metalness: 0.9, roughness: 0.25, envMapIntensity: 1.2 });
+const frame = new THREE.Mesh(new THREE.BoxGeometry(3.52, 0.12, 2.17), frameMat);
+frame.position.y = -0.01; panel.add(frame);
+const innerFrame = new THREE.Mesh(new THREE.BoxGeometry(3.42, 0.09, 2.07), new THREE.MeshStandardMaterial({ color: 0x11161c, roughness: 0.6 }));
+innerFrame.position.y = 0.03; panel.add(innerFrame);
+
+const back = new THREE.Mesh(new THREE.BoxGeometry(3.38, 0.03, 2.03), new THREE.MeshStandardMaterial({ color: 0x1a1f26, roughness: 0.9 }));
+back.position.y = -0.07; panel.add(back);
+
+const junction = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.12, 0.28), new THREE.MeshStandardMaterial({ color: 0x0c0f13, roughness: 0.7 }));
+junction.position.set(0.9, -0.14, 0.54); panel.add(junction);
+
+// cables
+const cableMat = new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.8 });
+for (const x of [0.78, 1.02]) {
+  const cable = new THREE.Mesh(new THREE.TorusGeometry(0.14, 0.018, 8, 24, Math.PI), cableMat);
+  cable.position.set(x, -0.18, 0.62); cable.rotation.x = Math.PI / 2; panel.add(cable);
+}
+
+// stand
+const standMat = new THREE.MeshStandardMaterial({ color: 0x2b3038, metalness: 0.6, roughness: 0.4 });
+for (const x of [-1.2, 1.2]) {
+  const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 1.2, 10), standMat);
+  leg.position.set(x, -0.65, 0.35); leg.rotation.x = 0.28; panel.add(leg);
+}
+const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 2.7, 10), standMat);
+bar.rotation.z = Math.PI / 2; bar.position.set(0, -1.05, 0.65); panel.add(bar);
+
+panel.rotation.x = -0.12;
+panel.position.y = 0.35;
+
+// floor
+const floor = new THREE.Mesh(
+  new THREE.CircleGeometry(8, 64),
+  new THREE.MeshStandardMaterial({ color: 0x0a1018, roughness: 0.55, metalness: 0.15 })
+);
+floor.rotation.x = -Math.PI / 2;
+floor.position.y = -1.25;
+floor.receiveShadow = true;
+scene.add(floor);
+
+// soft glow ring
+const ring = new THREE.Mesh(
+  new THREE.RingGeometry(2.3, 2.4, 64),
+  new THREE.MeshBasicMaterial({ color: 0x9be7ff, transparent: true, opacity: 0.18, side: THREE.DoubleSide })
+);
+ring.rotation.x = -Math.PI / 2; ring.position.y = -1.235; scene.add(ring);
+
+addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+
+const clock = new THREE.Clock();
+function animate() {
+  requestAnimationFrame(animate);
+  const t = clock.getElapsedTime();
+  panel.position.y = 0.35 + Math.sin(t * 0.8) * 0.05;
+  controls.update();
+  renderer.render(scene, camera);
+}
+animate();
+</script>
+</body>
+</html>
