@@ -308,8 +308,8 @@ function updateScroll() {
 
   // overlay steps
   steps.forEach((el, i) => {
-    const center = 0.11 + i * 0.25;
-    const o = Math.max(0, 1 - Math.abs(p - center) / 0.16);
+    const center = 0.02 + i * 0.25;
+    const o = Math.max(0, 1 - Math.abs(p - center) / 0.18);
     el.style.opacity = o.toFixed(3);
     el.style.transform = `translateY(${((p - center) * -60).toFixed(1)}px)`;
   });
