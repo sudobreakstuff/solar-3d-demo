@@ -11,10 +11,10 @@
     --text: #eaf0f7; --muted: #8fa0b5; --lime: #c8ff3d; --cyan: #9be7ff;
   }
   * { box-sizing: border-box; }
-  html, body { margin: 0; padding: 0; }
-  body { background: var(--bg); color: var(--text); font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; overflow-x: hidden; }
+  html, body { margin: 0; padding: 0; background: #05080d; }
+  body { background: #05080d; color: var(--text); font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; overflow-x: hidden; }
   a { color: inherit; }
-  #scene { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; z-index: 0; }
+  #scene { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; z-index: 0; background: #05080d; }
   #scroll-space { height: 600vh; }
 
   .overlay { position: fixed; inset: 0; pointer-events: none; z-index: 2; display: flex; flex-direction: column; justify-content: space-between; padding: clamp(16px, 2.4vw, 32px); transition: opacity .35s ease; }
@@ -49,7 +49,7 @@
   .progress { position: fixed; left: 0; right: 0; bottom: 0; height: 3px; background: rgba(255,255,255,.07); }
   .progress span { display: block; height: 100%; width: 0%; background: linear-gradient(90deg, var(--cyan), var(--lime)); }
 
-  .site { position: relative; z-index: 3; background: var(--bg); }
+  .site { position: relative; z-index: 3; background: #05080d; }
   .site-nav { position: sticky; top: 0; z-index: 10; display: flex; align-items: center; justify-content: space-between; padding: 14px clamp(16px, 3vw, 24px); background: rgba(7,11,18,.84); backdrop-filter: blur(12px); border-bottom: 1px solid #121a26; }
   .site-nav .brand { color: var(--text); }
   .site-nav .nav-links a { color: var(--muted); text-decoration: none; }
@@ -101,6 +101,18 @@
     .stats { grid-template-columns: repeat(2, 1fr); }
     .calc, .quote { grid-template-columns: 1fr; }
     .steps { bottom: 14vh; }
+  }
+  @media (max-width: 640px) {
+    .overlay { padding: 14px; }
+    .steps { left: 14px; right: 14px; bottom: 17vh; max-width: none; }
+    .steps::before { inset: -40px -30px -40px -24px; background: linear-gradient(90deg, rgba(4,7,12,.97), rgba(4,7,12,.78) 62%, rgba(4,7,12,.28)); }
+    .step h1 { font-size: clamp(30px, 9vw, 42px); }
+    .step p { font-size: 14px; max-width: 94%; }
+    .chip { font-size: 10px; padding: 5px 8px; }
+    .hud { display: none; }
+    .hint { display: none; }
+    .nav-cta { padding: 8px 12px; font-size: 12px; }
+    .whatsapp { font-size: 12px; padding: 10px 12px; }
   }
 </style>
 </head>
@@ -309,7 +321,7 @@ renderer.toneMappingExposure = 0.95;
 const scene = new THREE.Scene();
 scene.fog = new THREE.Fog(0xa9d4ef, 40, 130);
 
-const camera = new THREE.PerspectiveCamera(42, innerWidth / innerHeight, 0.1, 280);
+const camera = new THREE.PerspectiveCamera(innerWidth < 700 ? 62 : 42, innerWidth / innerHeight, 0.1, 280);
 camera.position.set(12, 6.8, 20);
 
 // environment: real HDRI, with a safe fallback
@@ -322,21 +334,13 @@ new RGBELoader().load(
   () => {}
 );
 
-// sky gradient
-const skyUniforms = {
-  top: { value: new THREE.Color(0x1f4f8c) },
-  bottom: { value: new THREE.Color(0xa9d4ef) },
-  offset: { value: 12 },
-  exponent: { value: 0.7 }
-};
-scene.add(new THREE.Mesh(
-  new THREE.SphereGeometry(180, 32, 16),
-  new THREE.ShaderMaterial({
-    side: THREE.BackSide, depthWrite: false, uniforms: skyUniforms,
-    vertexShader: `varying vec3 vWorld; void main(){ vec4 wp = modelMatrix * vec4(position,1.0); vWorld = wp.xyz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
-    fragmentShader: `uniform vec3 top; uniform vec3 bottom; uniform float offset; uniform float exponent; varying vec3 vWorld; void main(){ float h = normalize(vWorld + vec3(0.0, offset, 0.0)).y; gl_FragColor = vec4(mix(bottom, top, pow(max(h,0.0), exponent)), 1.0); }`
-  })
-));
+// real sky panorama
+const skyTex = new THREE.TextureLoader().load(
+  'https://dl.polyhaven.org/file/ph-assets/HDRIs/extra/Tonemapped%20JPG/kloofendal_48d_partly_cloudy_puresky.jpg'
+);
+skyTex.colorSpace = THREE.SRGBColorSpace;
+const skyMat = new THREE.MeshBasicMaterial({ map: skyTex, side: THREE.BackSide, fog: false });
+scene.add(new THREE.Mesh(new THREE.SphereGeometry(170, 64, 32), skyMat));
 
 // lights
 scene.add(new THREE.HemisphereLight(0xcfe8ff, 0x1d3524, 0.45));
@@ -383,10 +387,10 @@ const solarTex = (() => {
   const cw = (512 - pad * 2) / cols, ch = (512 - pad * 2) / rows;
   for (let r = 0; r < rows; r++) for (let q = 0; q < cols; q++) {
     const g = ctx.createLinearGradient(0, r * ch, 0, (r + 1) * ch);
-    const blue = 55 + Math.random() * 35;
-    g.addColorStop(0, `rgb(10,${25 + blue * 0.35},${55 + blue})`);
-    g.addColorStop(0.5, `rgb(8,${20 + blue * 0.3},${45 + blue * 0.9})`);
-    g.addColorStop(1, `rgb(5,${16 + blue * 0.25},${38 + blue * 0.8})`);
+    const blue = 115 + Math.random() * 45;
+    g.addColorStop(0, `rgb(22,${55 + blue * 0.35},${110 + blue})`);
+    g.addColorStop(0.5, `rgb(18,${45 + blue * 0.3},${92 + blue * 0.9})`);
+    g.addColorStop(1, `rgb(12,${36 + blue * 0.25},${78 + blue * 0.8})`);
     ctx.fillStyle = g;
     ctx.fillRect(pad + q * cw + 2, pad + r * ch + 2, cw - 4, ch - 4);
   }
@@ -406,8 +410,8 @@ const woodMat = new THREE.MeshStandardMaterial({ map: woodDiff, normalMap: woodN
 const roofMat = new THREE.MeshStandardMaterial({ color: 0x1b222c, roughness: 0.65, envMapIntensity: 0.5 });
 const glassMat = new THREE.MeshPhysicalMaterial({ color: 0x0a1620, metalness: 0.9, roughness: 0.04, envMapIntensity: 2.6, transparent: true, opacity: 0.93, emissive: 0xffcf7a, emissiveIntensity: 0 });
 const frameMat = new THREE.MeshStandardMaterial({ color: 0x2b3038, metalness: 0.6, roughness: 0.35, envMapIntensity: 0.9 });
-const panelCellMat = new THREE.MeshStandardMaterial({ map: solarTex, metalness: 0.45, roughness: 0.28, emissive: 0x061428, emissiveIntensity: 0.25, envMapIntensity: 1.2 });
-const panelGlassMat = new THREE.MeshPhysicalMaterial({ color: 0x081420, metalness: 0.15, roughness: 0.02, transparent: true, opacity: 0.32, envMapIntensity: 3.2, clearcoat: 1, clearcoatRoughness: 0.03 });
+const panelCellMat = new THREE.MeshStandardMaterial({ map: solarTex, metalness: 0.25, roughness: 0.18, emissive: 0x0a2244, emissiveIntensity: 0.45, envMapIntensity: 2.0 });
+const panelGlassMat = new THREE.MeshPhysicalMaterial({ color: 0x123a5c, metalness: 0.15, roughness: 0.01, transparent: true, opacity: 0.5, envMapIntensity: 4.2, clearcoat: 1, clearcoatRoughness: 0.01 });
 const panelFrameMat = new THREE.MeshStandardMaterial({ color: 0xb8c0c8, metalness: 0.85, roughness: 0.25, envMapIntensity: 1.0 });
 const leafMat = new THREE.MeshStandardMaterial({ color: 0x2f7a45, roughness: 1, envMapIntensity: 0.35 });
 const leafMat2 = new THREE.MeshStandardMaterial({ color: 0x3c8a52, roughness: 1, envMapIntensity: 0.35 });
@@ -419,7 +423,7 @@ function box(w, h, d, x, y, z, mat, cast = true, receive = true) {
 }
 
 // ground
-const ground = new THREE.Mesh(new THREE.CircleGeometry(65, 80), new THREE.MeshStandardMaterial({ map: grassDiff, normalMap: grassNor, roughnessMap: grassRough, color: 0xffffff, roughness: 1, envMapIntensity: 0.25 }));
+const ground = new THREE.Mesh(new THREE.CircleGeometry(65, 80), new THREE.MeshStandardMaterial({ map: grassDiff, normalMap: grassNor, roughnessMap: grassRough, color: 0x9fcf7a, roughness: 1, envMapIntensity: 0.25 }));
 ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
 
 const drive = new THREE.Mesh(new THREE.PlaneGeometry(5.4, 17), new THREE.MeshStandardMaterial({ map: paveDiff, normalMap: paveNor, roughnessMap: paveRough, color: 0xffffff, roughness: 1, envMapIntensity: 0.3 }));
@@ -436,9 +440,7 @@ house.add(box(9.1, 0.18, 0.14, 0, 2.95, 2.9, frameMat));
 house.add(box(0.14, 2.8, 5.4, 4.36, 1.54, 0, woodMat));
 for (let i = 0; i < 16; i++) house.add(box(0.06, 2.7, 0.1, 4.44, 1.54, -2.5 + i * 0.33, woodMat, false, false));
 
-// upper volume (back-right, clear of the array)
-house.add(box(2.6, 2.1, 2.6, 4.6, 4.0, -2.4, plasterMat));
-house.add(box(2.7, 0.12, 2.7, 4.6, 5.05, -2.4, roofMat));
+// (single-storey villa)
 
 // glass facade
 house.add(box(7.2, 2.1, 0.05, 0, 1.55, 2.73, glassMat, false, false));
@@ -451,9 +453,7 @@ house.add(box(2.1, 0.12, 1.2, -2.9, 2.36, 3.1, roofMat));
 house.add(box(2.1, 0.12, 0.34, -2.9, 0.12, 3.25, stoneMat));
 house.add(box(2.1, 0.12, 0.34, -2.9, 0.24, 3.15, stoneMat));
 
-// upper glass
-house.add(box(2.0, 1.3, 0.05, 4.6, 4.0, -1.07, glassMat, false, false));
-house.add(box(2.0, 0.07, 0.07, 4.6, 4.66, -1.03, frameMat, false, false));
+// (single-storey villa)
 
 // ---------- the hero: large solar array on the roof ----------
 function makePanel(w = 1.5, d = 1.0) {
@@ -487,10 +487,6 @@ led.position.set(-3.98, 1.8, 2.78); house.add(led);
 const battery = box(0.9, 1.2, 0.55, -4.55, 0.72, 3.05, new THREE.MeshStandardMaterial({ color: 0x242a31, metalness: 0.4, roughness: 0.5 }));
 house.add(battery);
 
-// pergola (no car)
-for (const x of [-8.6, -5.2]) for (const z of [-1.4, 2.8]) house.add(box(0.13, 2.6, 0.13, x, 1.3, z, frameMat));
-for (let i = 0; i < 10; i++) house.add(box(3.8, 0.08, 0.1, -6.9, 2.62, -1.6 + i * 0.5, woodMat, false, false));
-
 // pool
 house.add(box(3.6, 0.2, 2.1, 5.2, 0.1, 4.4, stoneMat));
 const water = new THREE.Mesh(new THREE.BoxGeometry(3.15, 0.08, 1.7), waterMat);
@@ -508,17 +504,14 @@ function addTree(x, z, s = 1) {
     f.castShadow = true; scene.add(f);
   }
 }
-addTree(-11, -3, 1.25); addTree(10.5, -4, 1.4); addTree(-12, 6, 1.0); addTree(12, 5, 1.1);
+// (landscaping kept minimal)
 
 for (const [x, z] of [[-4.8, 3.1], [-3.6, 3.1], [3.6, 2.9], [5.2, 2.9]]) {
   scene.add(box(0.8, 0.5, 0.8, x, 0.25, z, stoneMat));
   const b = new THREE.Mesh(new THREE.IcosahedronGeometry(0.42, 1), leafMat2);
   b.position.set(x, 0.72, z); b.castShadow = true; scene.add(b);
 }
-for (let i = 0; i < 16; i++) {
-  const b = new THREE.Mesh(new THREE.IcosahedronGeometry(0.2 + Math.random() * 0.22, 1), i % 2 ? leafMat : leafMat2);
-  b.position.set(-13 + Math.random() * 26, 0.25, 5 + Math.random() * 7); b.castShadow = true; scene.add(b);
-}
+// (low planting kept near the house)
 
 const pathLights = [];
 for (let i = 0; i < 7; i++) {
@@ -527,8 +520,7 @@ for (let i = 0; i < 7; i++) {
   bulb.position.set(-4.7, 0.62, 3.9 + i * 1.4); scene.add(bulb); pathLights.push(bulb);
 }
 
-scene.add(box(17, 0.9, 0.25, 0, 0.45, -6.2, stoneMat));
-for (let i = 0; i < 19; i++) scene.add(box(0.08, 1.4, 0.08, -8.1 + i * 0.9, 0.7, -6.15, woodMat, false, false));
+// (open boundary)
 
 // sun sprite + stars
 const sunSpriteTex = (() => {
@@ -542,7 +534,7 @@ const sunSpriteTex = (() => {
   return new THREE.CanvasTexture(c);
 })();
 const sunSprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: sunSpriteTex, color: 0xffffff, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
-sunSprite.scale.set(9, 9, 1); scene.add(sunSprite);
+sunSprite.scale.set(3.2, 3.2, 1); scene.add(sunSprite);
 const sun = new THREE.Mesh(new THREE.SphereGeometry(1.0, 24, 24), new THREE.MeshBasicMaterial({ color: 0xfff0c0 }));
 scene.add(sun);
 
@@ -597,6 +589,7 @@ const dayTop = new THREE.Color(0x1f4f8c), dayBot = new THREE.Color(0xa9d4ef);
 const duskTop = new THREE.Color(0x3a2350), duskBot = new THREE.Color(0xff9a5b);
 const nightTop = new THREE.Color(0x05070f), nightBot = new THREE.Color(0x0b1020);
 const tmpTop = new THREE.Color(), tmpBot = new THREE.Color();
+const skyDay = new THREE.Color(0xffffff), skyDusk = new THREE.Color(0xffb38a), skyNight = new THREE.Color(0x1a2740), tmpSky = new THREE.Color();
 
 const steps = [...document.querySelectorAll('.step')];
 const overlay = document.getElementById('overlay');
@@ -626,7 +619,6 @@ function updateScroll() {
   }
   skyUniforms.top.value.copy(tmpTop); skyUniforms.bottom.value.copy(tmpBot);
   scene.fog.color.copy(tmpBot);
-
   const t = Math.min(1, p / 0.85);
   sun.position.set(18 - 36 * t, 13 * Math.sin(t * Math.PI) + 3, 9 - 13 * t);
   sunSprite.position.copy(sun.position);
@@ -659,6 +651,7 @@ function updateScroll() {
 addEventListener('scroll', updateScroll, { passive: true });
 addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight;
+  camera.fov = innerWidth < 700 ? 62 : 42;
   camera.updateProjectionMatrix();
   renderer.setSize(innerWidth, innerHeight);
   composer.setSize(innerWidth, innerHeight);
@@ -698,7 +691,7 @@ function animate() {
 
   panelCellMat.emissiveIntensity = 0.22 + Math.sin(time * 2) * 0.08;
   led.material.emissiveIntensity = 1.4 + Math.sin(time * 3.2) * 0.6;
-  sunSprite.material.opacity = 0.85 + Math.sin(time * 1.4) * 0.1;
+  sunSprite.material.opacity = 0.55 + Math.sin(time * 1.4) * 0.08;
 
   particles.forEach((p, i) => {
     const u = (time * 0.11 + i / particles.length) % 1;
