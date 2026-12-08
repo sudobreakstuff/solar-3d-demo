@@ -149,13 +149,13 @@ cell.castShadow = true; cell.receiveShadow = true; panel.add(cell);
 
 const glass = new THREE.Mesh(
   new THREE.BoxGeometry(3.4, 0.02, 2.05),
-  new THREE.MeshPhysicalMaterial({ color: 0x0d2438, metalness: 0.1, roughness: 0.02, transmission: 0.2, transparent: true, opacity: 0.55, envMapIntensity: 4, clearcoat: 1, clearcoatRoughness: 0.01 })
+  new THREE.MeshStandardMaterial({ color: 0x0a1a2a, metalness: 0.2, roughness: 0.04, transparent: true, opacity: 0.18, envMapIntensity: 2.4 })
 );
 glass.position.y = 0.055; panel.add(glass);
 
 const frameMat = new THREE.MeshStandardMaterial({ color: 0xb8c0c8, metalness: 0.9, roughness: 0.25, envMapIntensity: 1.2 });
 const frame = new THREE.Mesh(new THREE.BoxGeometry(3.52, 0.12, 2.17), frameMat);
-frame.position.y = -0.01; panel.add(frame);
+frame.position.y = -0.09; panel.add(frame);
 
 const back = new THREE.Mesh(new THREE.BoxGeometry(3.38, 0.03, 2.03), new THREE.MeshStandardMaterial({ color: 0x1a1f26, roughness: 0.9 }));
 back.position.y = -0.07; panel.add(back);
