@@ -617,7 +617,9 @@ function updateScroll() {
     const t = smooth((p - 0.72) / 0.28);
     tmpTop.copy(duskTop).lerp(nightTop, t); tmpBot.copy(duskBot).lerp(nightBot, t);
   }
-  skyUniforms.top.value.copy(tmpTop); skyUniforms.bottom.value.copy(tmpBot);
+  if (p < 0.72) tmpSky.copy(skyDay).lerp(skyDusk, smooth(p / 0.72));
+  else tmpSky.copy(skyDusk).lerp(skyNight, smooth((p - 0.72) / 0.28));
+  skyMat.color.copy(tmpSky);
   scene.fog.color.copy(tmpBot);
   const t = Math.min(1, p / 0.85);
   sun.position.set(18 - 36 * t, 13 * Math.sin(t * Math.PI) + 3, 9 - 13 * t);
