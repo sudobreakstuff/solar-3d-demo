@@ -9,7 +9,8 @@
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; background: #05080d; }
   body { font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; color: #eaf0f7; overflow: hidden; }
-  #scene { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; }
+  #bg { position: fixed; inset: 0; background: #05080d; z-index: -1; }
+  #scene { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; z-index: 0; }
   .ui { position: fixed; inset: 0; pointer-events: none; display: flex; flex-direction: column; justify-content: space-between; padding: clamp(18px, 3vw, 40px); }
   .top { display: flex; justify-content: space-between; align-items: center; gap: 16px; }
   .brand { font-size: 12px; letter-spacing: .18em; font-weight: 800; }
@@ -31,6 +32,7 @@
 </style>
 </head>
 <body>
+  <div id="bg"></div>
   <canvas id="scene"></canvas>
   <div class="ui">
     <div class="top">
@@ -74,6 +76,7 @@ renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.0;
+renderer.setClearColor(0x05080d, 1);
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x05080d);
@@ -83,7 +86,7 @@ const pmrem = new THREE.PMREMGenerator(renderer);
 scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
 
 const camera = new THREE.PerspectiveCamera(34, innerWidth / innerHeight, 0.1, 100);
-camera.position.set(3.0, 2.0, 4.6);
+camera.position.set(4.4, 2.7, 5.9);
 
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.target.set(0, 0.55, 0);
@@ -153,8 +156,6 @@ glass.position.y = 0.055; panel.add(glass);
 const frameMat = new THREE.MeshStandardMaterial({ color: 0xb8c0c8, metalness: 0.9, roughness: 0.25, envMapIntensity: 1.2 });
 const frame = new THREE.Mesh(new THREE.BoxGeometry(3.52, 0.12, 2.17), frameMat);
 frame.position.y = -0.01; panel.add(frame);
-const innerFrame = new THREE.Mesh(new THREE.BoxGeometry(3.42, 0.09, 2.07), new THREE.MeshStandardMaterial({ color: 0x11161c, roughness: 0.6 }));
-innerFrame.position.y = 0.03; panel.add(innerFrame);
 
 const back = new THREE.Mesh(new THREE.BoxGeometry(3.38, 0.03, 2.03), new THREE.MeshStandardMaterial({ color: 0x1a1f26, roughness: 0.9 }));
 back.position.y = -0.07; panel.add(back);
