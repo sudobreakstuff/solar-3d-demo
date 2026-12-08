@@ -336,8 +336,8 @@
     });
 
     steps.forEach((el, i) => {
-      const center = 0.02 + i * 0.25;
-      const o = clamp(1 - Math.abs(p - center) / 0.18, 0, 1);
+      const center = i / (steps.length - 1);
+      const o = clamp(1 - Math.abs(p - center) * 3.2, 0, 1);
       el.style.opacity = o.toFixed(3);
       el.style.transform = `translateY(${((p - center) * -60).toFixed(1)}px)`;
     });
