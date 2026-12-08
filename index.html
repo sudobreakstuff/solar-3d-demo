@@ -1,0 +1,352 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>TN Solar — 3D Experience (concept demo)</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background: #05070f;
+    color: #fff;
+    font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+    overflow-x: hidden;
+  }
+  #scene { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; }
+  #scroll-space { height: 500vh; }
+  .overlay {
+    position: fixed; inset: 0; pointer-events: none;
+    display: flex; flex-direction: column; justify-content: space-between;
+    padding: clamp(16px, 3vw, 40px);
+  }
+  .topbar { display: flex; justify-content: space-between; align-items: center; }
+  .brand { font-weight: 700; letter-spacing: .18em; font-size: 12px; opacity: .85; }
+  .badge { font-size: 11px; letter-spacing: .12em; opacity: .6; border: 1px solid rgba(255,255,255,.2); padding: 6px 10px; border-radius: 999px; }
+  .steps { position: fixed; left: clamp(16px, 3vw, 40px); bottom: 18vh; max-width: min(460px, 82vw); }
+  .step { position: absolute; left: 0; bottom: 0; opacity: 0; transition: opacity .15s linear; }
+  .step h1 { margin: 0 0 10px; font-size: clamp(34px, 7vw, 76px); line-height: .95; letter-spacing: -.03em; font-weight: 800; }
+  .step p { margin: 0; max-width: 420px; font-size: clamp(14px, 1.5vw, 17px); line-height: 1.55; color: rgba(255,255,255,.72); }
+  .step .kicker { display: inline-block; margin-bottom: 12px; font-size: 11px; letter-spacing: .22em; color: #9be7ff; }
+  .cta { position: fixed; left: clamp(16px, 3vw, 40px); bottom: clamp(20px, 4vw, 40px); opacity: 0; transition: opacity .2s; pointer-events: auto; }
+  .cta a {
+    display: inline-flex; align-items: center; gap: 10px; text-decoration: none;
+    background: #c8ff3d; color: #0a0d12; font-weight: 800; font-size: 14px;
+    padding: 14px 20px; border-radius: 999px;
+  }
+  .hint { position: fixed; right: clamp(16px, 3vw, 40px); bottom: clamp(20px, 4vw, 40px); font-size: 12px; letter-spacing: .12em; opacity: .5; transition: opacity .2s; }
+  .progress { position: fixed; left: 0; right: 0; bottom: 0; height: 3px; background: rgba(255,255,255,.08); }
+  .progress span { display: block; height: 100%; width: 0%; background: linear-gradient(90deg, #9be7ff, #c8ff3d); }
+  @media (max-width: 640px) {
+    .steps { bottom: 16vh; }
+    .badge { display: none; }
+  }
+</style>
+</head>
+<body>
+  <canvas id="scene"></canvas>
+  <div class="overlay">
+    <div class="topbar">
+      <div class="brand">TN SOLAR · 3D CONCEPT</div>
+      <div class="badge">THREE.JS · SCROLL-DRIVEN</div>
+    </div>
+
+    <div class="steps" id="steps">
+      <section class="step" data-step="0">
+        <span class="kicker">01 — SUNLIGHT</span>
+        <h1>Sunlight,<br/>captured.</h1>
+        <p>Every rooftop is a power plant. The journey starts with photons hitting the panels.</p>
+      </section>
+      <section class="step" data-step="1">
+        <span class="kicker">02 — PANELS</span>
+        <h1>Panels that<br/>work all day.</h1>
+        <p>High-efficiency modules convert sunlight into DC electricity — even on cloudy Tamil Nadu afternoons.</p>
+      </section>
+      <section class="step" data-step="2">
+        <span class="kicker">03 — POWER</span>
+        <h1>Power,<br/>stored.</h1>
+        <p>The inverter converts DC to usable AC, and the battery keeps the lights on after sunset.</p>
+      </section>
+      <section class="step" data-step="3">
+        <span class="kicker">04 — SAVINGS</span>
+        <h1>Bills,<br/>cut.</h1>
+        <p>Generate by day, store by night, and watch the monthly bill fall. That is the whole story.</p>
+      </section>
+    </div>
+
+    <div class="cta" id="cta"><a href="#quote">Book a free solar estimate →</a></div>
+    <div class="hint" id="hint">SCROLL TO EXPLORE ↓</div>
+    <div class="progress"><span id="bar"></span></div>
+  </div>
+  <div id="scroll-space"></div>
+
+<script type="importmap">
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" } }
+</script>
+<script type="module">
+import * as THREE from 'three';
+
+const canvas = document.getElementById('scene');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x87c5ff);
+scene.fog = new THREE.Fog(0x87c5ff, 26, 70);
+
+const camera = new THREE.PerspectiveCamera(45, innerWidth / innerHeight, 0.1, 200);
+camera.position.set(12, 5, 16);
+
+// ---------- lights ----------
+const hemi = new THREE.HemisphereLight(0xbfe3ff, 0x24402c, 1.1);
+scene.add(hemi);
+const ambient = new THREE.AmbientLight(0xffffff, 0.35);
+scene.add(ambient);
+
+const sunLight = new THREE.DirectionalLight(0xfff2cc, 2.4);
+sunLight.castShadow = true;
+sunLight.shadow.mapSize.set(2048, 2048);
+sunLight.shadow.camera.left = -18;
+sunLight.shadow.camera.right = 18;
+sunLight.shadow.camera.top = 18;
+sunLight.shadow.camera.bottom = -18;
+sunLight.shadow.camera.near = 1;
+sunLight.shadow.camera.far = 80;
+scene.add(sunLight);
+
+// ---------- ground ----------
+const ground = new THREE.Mesh(
+  new THREE.CircleGeometry(42, 64),
+  new THREE.MeshStandardMaterial({ color: 0x2f6b3f, roughness: 1 })
+);
+ground.rotation.x = -Math.PI / 2;
+ground.receiveShadow = true;
+scene.add(ground);
+
+const driveway = new THREE.Mesh(
+  new THREE.PlaneGeometry(5, 14),
+  new THREE.MeshStandardMaterial({ color: 0x565b66, roughness: 0.95 })
+);
+driveway.rotation.x = -Math.PI / 2;
+driveway.position.set(0, 0.01, 9);
+driveway.receiveShadow = true;
+scene.add(driveway);
+
+// ---------- house ----------
+const house = new THREE.Group();
+scene.add(house);
+
+const wallMat = new THREE.MeshStandardMaterial({ color: 0xf1eee4, roughness: 0.8 });
+const body = new THREE.Mesh(new THREE.BoxGeometry(6, 2.8, 4.2), wallMat);
+body.position.y = 1.4;
+body.castShadow = true;
+body.receiveShadow = true;
+house.add(body);
+
+const roof = new THREE.Mesh(
+  new THREE.BoxGeometry(6.3, 0.14, 4.5),
+  new THREE.MeshStandardMaterial({ color: 0x2b3440, roughness: 0.75 })
+);
+roof.position.y = 2.87;
+roof.castShadow = true;
+house.add(roof);
+
+// windows
+const glassMat = new THREE.MeshStandardMaterial({ color: 0x16324a, metalness: 0.5, roughness: 0.15 });
+for (const x of [-1.8, 0, 1.8]) {
+  const win = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.1, 0.06), glassMat);
+  win.position.set(x, 1.55, 2.12);
+  house.add(win);
+}
+const door = new THREE.Mesh(new THREE.BoxGeometry(0.9, 1.9, 0.08), new THREE.MeshStandardMaterial({ color: 0x3a2a1f, roughness: 0.7 }));
+door.position.set(0, 0.95, 2.13);
+house.add(door);
+
+// solar panels on the flat roof
+const panelMat = new THREE.MeshStandardMaterial({ color: 0x123a6b, metalness: 0.55, roughness: 0.25, emissive: 0x0a2a55, emissiveIntensity: 0.5 });
+const frameMat = new THREE.MeshStandardMaterial({ color: 0x9aa4ad, metalness: 0.7, roughness: 0.3 });
+const panels = [];
+for (let r = 0; r < 2; r++) {
+  for (let c = 0; c < 4; c++) {
+    const g = new THREE.Group();
+    const p = new THREE.Mesh(new THREE.BoxGeometry(1.25, 0.07, 0.85), panelMat);
+    p.castShadow = true;
+    g.add(p);
+    const edges = new THREE.LineSegments(new THREE.EdgesGeometry(p.geometry), new THREE.LineBasicMaterial({ color: 0x6fb6ff, transparent: true, opacity: 0.55 }));
+    g.add(edges);
+    const frame = new THREE.Mesh(new THREE.BoxGeometry(1.31, 0.05, 0.91), frameMat);
+    frame.position.y = -0.045;
+    g.add(frame);
+    g.position.set(-2.1 + c * 1.4, 3.02, -1.15 + r * 1.05);
+    g.rotation.x = -0.18;
+    house.add(g);
+    panels.push(p);
+  }
+}
+
+// inverter + battery
+const inverter = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.75, 0.28), new THREE.MeshStandardMaterial({ color: 0xe6e6e6, roughness: 0.5 }));
+inverter.position.set(-3.15, 1.5, 1.4);
+inverter.castShadow = true;
+house.add(inverter);
+const led = new THREE.Mesh(new THREE.SphereGeometry(0.05, 12, 12), new THREE.MeshStandardMaterial({ color: 0x38ff8a, emissive: 0x38ff8a, emissiveIntensity: 2 }));
+led.position.set(-3.15, 1.72, 1.56);
+house.add(led);
+
+const battery = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.9, 0.55), new THREE.MeshStandardMaterial({ color: 0x2a2f36, metalness: 0.4, roughness: 0.5 }));
+battery.position.set(-2.45, 0.45, 2.9);
+battery.castShadow = true;
+house.add(battery);
+
+// ---------- trees ----------
+function addTree(x, z, s = 1) {
+  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.12 * s, 0.16 * s, 1.2 * s, 8), new THREE.MeshStandardMaterial({ color: 0x4a3323, roughness: 1 }));
+  trunk.position.set(x, 0.6 * s, z);
+  trunk.castShadow = true;
+  scene.add(trunk);
+  for (const [dy, r, h] of [[1.25, 0.9, 1.4], [1.85, 0.7, 1.1], [2.35, 0.5, 0.8]]) {
+    const cone = new THREE.Mesh(new THREE.ConeGeometry(r * s, h * s, 10), new THREE.MeshStandardMaterial({ color: 0x2f7a45, roughness: 1 }));
+    cone.position.set(x, dy * s, z);
+    cone.castShadow = true;
+    scene.add(cone);
+  }
+}
+addTree(-6, -2, 1.1);
+addTree(6.5, -3, 1.3);
+addTree(-8, 4, 0.9);
+addTree(8.5, 3, 1.0);
+
+// ---------- sun ----------
+const sun = new THREE.Mesh(new THREE.SphereGeometry(1.15, 32, 32), new THREE.MeshBasicMaterial({ color: 0xffd27a }));
+scene.add(sun);
+const sunGlow = new THREE.Mesh(new THREE.SphereGeometry(1.9, 32, 32), new THREE.MeshBasicMaterial({ color: 0xffd27a, transparent: true, opacity: 0.18, depthWrite: false }));
+sun.add(sunGlow);
+
+// stars (fade in at dusk)
+const starGeo = new THREE.BufferGeometry();
+const starCount = 900;
+const starPos = new Float32Array(starCount * 3);
+for (let i = 0; i < starCount; i++) {
+  const r = 55 + Math.random() * 25;
+  const th = Math.random() * Math.PI * 2;
+  const ph = Math.random() * Math.PI;
+  starPos[i * 3] = r * Math.sin(ph) * Math.cos(th);
+  starPos[i * 3 + 1] = Math.abs(r * Math.cos(ph)) + 5;
+  starPos[i * 3 + 2] = r * Math.sin(ph) * Math.sin(th);
+}
+starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
+const starMat = new THREE.PointsMaterial({ color: 0xffffff, size: 0.28, transparent: true, opacity: 0 });
+const stars = new THREE.Points(starGeo, starMat);
+scene.add(stars);
+
+// ---------- scroll camera ----------
+const keyframes = [
+  { p: 0.00, pos: [12, 5.2, 16], look: [0, 2.0, 0] },
+  { p: 0.25, pos: [4.4, 4.4, 6.8], look: [0, 3.1, -0.2] },
+  { p: 0.50, pos: [3.0, 1.7, 4.4], look: [-2.5, 1.3, 2.0] },
+  { p: 0.75, pos: [6.4, 2.4, 9.2], look: [0, 1.7, 0] },
+  { p: 1.00, pos: [16, 7.5, 20], look: [0, 3.2, 0] },
+];
+const v = (a) => new THREE.Vector3(a[0], a[1], a[2]);
+const smooth = (t) => t * t * (3 - 2 * t);
+function sampleCamera(p) {
+  for (let i = 0; i < keyframes.length - 1; i++) {
+    const a = keyframes[i], b = keyframes[i + 1];
+    if (p >= a.p && p <= b.p) {
+      const t = smooth((p - a.p) / (b.p - a.p));
+      return { pos: v(a.pos).lerp(v(b.pos), t), look: v(a.look).lerp(v(b.look), t) };
+    }
+  }
+  const last = keyframes[keyframes.length - 1];
+  return { pos: v(last.pos), look: v(last.look) };
+}
+
+const day = new THREE.Color(0x87c5ff);
+const dusk = new THREE.Color(0xff9a5b);
+const night = new THREE.Color(0x0b1020);
+const tmpColor = new THREE.Color();
+
+const steps = [...document.querySelectorAll('.step')];
+const cta = document.getElementById('cta');
+const hint = document.getElementById('hint');
+const bar = document.getElementById('bar');
+
+const camTarget = new THREE.Vector3();
+const lookTarget = new THREE.Vector3();
+
+function updateScroll() {
+  const max = document.body.scrollHeight - innerHeight;
+  const p = Math.max(0, Math.min(1, max > 0 ? scrollY / max : 0));
+
+  const cam = sampleCamera(p);
+  camTarget.copy(cam.pos);
+  lookTarget.copy(cam.look);
+
+  // sky blend
+  if (p < 0.72) {
+    tmpColor.copy(day).lerp(dusk, smooth(p / 0.72));
+  } else {
+    tmpColor.copy(dusk).lerp(night, smooth((p - 0.72) / 0.28));
+  }
+  scene.background.copy(tmpColor);
+  scene.fog.color.copy(tmpColor);
+
+  // sun arc
+  const t = Math.min(1, p / 0.85);
+  sun.position.set(14 - 28 * t, 11 * Math.sin(t * Math.PI) + 2.5, 6 - 10 * t);
+  sunLight.position.copy(sun.position);
+  sunLight.intensity = 2.4 * (1 - 0.55 * smooth(Math.max(0, (p - 0.6) / 0.4)));
+
+  // stars
+  starMat.opacity = smooth(Math.max(0, (p - 0.78) / 0.22));
+
+  // overlay steps
+  steps.forEach((el, i) => {
+    const center = 0.11 + i * 0.25;
+    const o = Math.max(0, 1 - Math.abs(p - center) / 0.16);
+    el.style.opacity = o.toFixed(3);
+    el.style.transform = `translateY(${((p - center) * -60).toFixed(1)}px)`;
+  });
+  cta.style.opacity = p > 0.9 ? '1' : '0';
+  hint.style.opacity = p > 0.015 ? '0' : '0.5';
+  bar.style.width = `${(p * 100).toFixed(1)}%`;
+}
+
+addEventListener('scroll', updateScroll, { passive: true });
+addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+  updateScroll();
+});
+
+// ---------- animate ----------
+const clock = new THREE.Clock();
+function animate() {
+  requestAnimationFrame(animate);
+  const time = clock.getElapsedTime();
+
+  camera.position.lerp(camTarget, 0.08);
+  camera.lookAt(lookTarget.x, lookTarget.y + Math.sin(time * 0.4) * 0.05, lookTarget.z);
+
+  // gentle panel shimmer
+  panelMat.emissiveIntensity = 0.45 + Math.sin(time * 2.0) * 0.12;
+  // battery LED pulse
+  led.material.emissiveIntensity = 1.4 + Math.sin(time * 3.2) * 0.6;
+  // sun glow pulse
+  sunGlow.material.opacity = 0.14 + Math.sin(time * 1.4) * 0.04;
+
+  renderer.render(scene, camera);
+}
+
+updateScroll();
+animate();
+</script>
+</body>
+</html>
